@@ -32,7 +32,7 @@ class OidcAuthStrategy {
         {
           client: this.getClient(),
           params: {
-            redirect_uri: `${global.ServerSettings.authOpenIDSubfolderForRedirectURLs}/auth/openid/callback`,
+            redirect_uri: `${global.ServerSettings.authOpenIDSubfolderForRedirectURLs ?? ''}/auth/openid/callback`,
             scope: this.getScope()
           }
         },
@@ -327,9 +327,9 @@ class OidcAuthStrategy {
         //   for the request to mobile-redirect and as such the session is not shared
         this.openIdAuthSession.set(state, { mobile_redirect_uri: req.query.redirect_uri })
 
-        redirectUri = new URL(`${global.ServerSettings.authOpenIDSubfolderForRedirectURLs}/auth/openid/mobile-redirect`, hostUrl).toString()
+        redirectUri = new URL(`${global.ServerSettings.authOpenIDSubfolderForRedirectURLs ?? ''}/auth/openid/mobile-redirect`, hostUrl).toString()
       } else {
-        redirectUri = new URL(`${global.ServerSettings.authOpenIDSubfolderForRedirectURLs}/auth/openid/callback`, hostUrl).toString()
+        redirectUri = new URL(`${global.ServerSettings.authOpenIDSubfolderForRedirectURLs ?? ''}/auth/openid/callback`, hostUrl).toString()
 
         if (req.query.state) {
           Logger.debug(`[OidcAuth] Invalid state - not allowed on web openid flow`)

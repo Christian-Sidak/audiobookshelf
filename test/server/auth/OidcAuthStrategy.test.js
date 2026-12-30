@@ -98,3 +98,95 @@ describe('OidcAuthStrategy - openIdAuthSession', () => {
     expect(strategy.openIdAuthSession.has('some-state')).to.equal(false)
   })
 })
+
+describe('OidcAuthStrategy - getAuthorizationUrl redirect URI construction', () => {
+  /** @type {OidcAuthStrategy} */
+  let strategy
+  let fakeClient
+  let fakeStrategy
+
+  function mockReq({ host = 'books.example.com', query = {} } = {}) {
+    return {
+      secure: false,
+      query,
+      session: {},
+      get(header) {
+        if (header === 'host') return host
+        if (header === 'x-forwarded-proto') return null
+        return null
+      }
+    }
+  }
+
+  beforeEach(() => {
+    global.RouterBasePath = ''
+    strategy = new OidcAuthStrategy()
+    sinon.stub(Logger, 'debug')
+    sinon.stub(Logger, 'error')
+
+    fakeClient = {
+      authorizationUrl: sinon.stub().returns('https://idp.example.com/auth?foo=bar')
+    }
+    fakeStrategy = {
+      _key: 'openid-client',
+      _params: { max_age: undefined }
+    }
+    sinon.stub(strategy, 'getClient').returns(fakeClient)
+    sinon.stub(strategy, 'getStrategy').returns(fakeStrategy)
+    sinon.stub(strategy, 'isValidRedirectUri').returns(true)
+  })
+
+  afterEach(() => {
+    sinon.restore()
+    delete global.ServerSettings
+  })
+
+  it('builds a correct web-flow callback URL when authOpenIDSubfolderForRedirectURLs is undefined', () => {
+    global.ServerSettings = { authOpenIDSubfolderForRedirectURLs: undefined, authOpenIDMobileRedirectURIs: ['audiobookshelf://oauth'] }
+    const req = mockReq()
+    const result = strategy.getAuthorizationUrl(req)
+    expect(result).to.not.have.property('error')
+    expect(fakeClient.authorizationUrl.calledOnce).to.equal(true)
+    const calledWith = fakeClient.authorizationUrl.firstCall.args[0]
+    expect(calledWith.redirect_uri).to.equal('http://books.example.com/auth/openid/callback')
+    expect(calledWith.redirect_uri).to.not.include('undefined')
+  })
+
+  it('builds a correct web-flow callback URL when authOpenIDSubfolderForRedirectURLs is null', () => {
+    global.ServerSettings = { authOpenIDSubfolderForRedirectURLs: null, authOpenIDMobileRedirectURIs: ['audiobookshelf://oauth'] }
+    const req = mockReq()
+    const result = strategy.getAuthorizationUrl(req)
+    expect(result).to.not.have.property('error')
+    const calledWith = fakeClient.authorizationUrl.firstCall.args[0]
+    expect(calledWith.redirect_uri).to.equal('http://books.example.com/auth/openid/callback')
+    expect(calledWith.redirect_uri).to.not.include('null')
+  })
+
+  it('builds a correct web-flow callback URL when authOpenIDSubfolderForRedirectURLs is empty string', () => {
+    global.ServerSettings = { authOpenIDSubfolderForRedirectURLs: '', authOpenIDMobileRedirectURIs: ['audiobookshelf://oauth'] }
+    const req = mockReq()
+    const result = strategy.getAuthorizationUrl(req)
+    expect(result).to.not.have.property('error')
+    const calledWith = fakeClient.authorizationUrl.firstCall.args[0]
+    expect(calledWith.redirect_uri).to.equal('http://books.example.com/auth/openid/callback')
+  })
+
+  it('builds a correct web-flow callback URL when authOpenIDSubfolderForRedirectURLs has a subfolder', () => {
+    global.ServerSettings = { authOpenIDSubfolderForRedirectURLs: '/abs', authOpenIDMobileRedirectURIs: ['audiobookshelf://oauth'] }
+    const req = mockReq()
+    const result = strategy.getAuthorizationUrl(req)
+    expect(result).to.not.have.property('error')
+    const calledWith = fakeClient.authorizationUrl.firstCall.args[0]
+    expect(calledWith.redirect_uri).to.equal('http://books.example.com/abs/auth/openid/callback')
+  })
+
+  it('builds a correct mobile-redirect URL when authOpenIDSubfolderForRedirectURLs is undefined', () => {
+    global.ServerSettings = { authOpenIDSubfolderForRedirectURLs: undefined, authOpenIDMobileRedirectURIs: ['audiobookshelf://oauth'] }
+    const req = mockReq({ query: { response_type: 'code', redirect_uri: 'audiobookshelf://oauth', code_challenge: 'abc123', code_challenge_method: 'S256' } })
+    const result = strategy.getAuthorizationUrl(req)
+    expect(result).to.not.have.property('error')
+    const calledWith = fakeClient.authorizationUrl.firstCall.args[0]
+    expect(calledWith.redirect_uri).to.equal('http://books.example.com/auth/openid/mobile-redirect')
+    expect(calledWith.redirect_uri).to.not.include('undefined')
+  })
+})
