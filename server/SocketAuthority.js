@@ -172,16 +172,26 @@ class SocketAuthority {
       }
     }
 
-    const ioServer = new SocketIO.Server(Server.server, socketIoOptions)
-    ioServer.path = '/socket.io'
-    this.socketIoServers.push(ioServer)
-
     if (global.RouterBasePath) {
+      // When a second socket.io server is created for the base path, both servers register
+      // separate WebSocket upgrade listeners on the same http.Server. The legacy server must
+      // not call socket.end() on upgrade requests that belong to the base-path server, because
+      // the base-path server's upgrade listener runs after the legacy server's listener and
+      // handles those connections. Setting destroyUpgrade: false on the legacy server prevents
+      // it from scheduling a socket.end() for unrecognized upgrade paths.
+      const ioServer = new SocketIO.Server(Server.server, { ...socketIoOptions, destroyUpgrade: false })
+      ioServer.path = '/socket.io'
+      this.socketIoServers.push(ioServer)
+
       // open a separate socket.io server for the router base path, keeping the original server open for legacy clients
       const ioBasePath = `${global.RouterBasePath}/socket.io`
       const ioBasePathServer = new SocketIO.Server(Server.server, { ...socketIoOptions, path: ioBasePath })
       ioBasePathServer.path = ioBasePath
       this.socketIoServers.push(ioBasePathServer)
+    } else {
+      const ioServer = new SocketIO.Server(Server.server, socketIoOptions)
+      ioServer.path = '/socket.io'
+      this.socketIoServers.push(ioServer)
     }
 
     this.socketIoServers.forEach((io) => {
