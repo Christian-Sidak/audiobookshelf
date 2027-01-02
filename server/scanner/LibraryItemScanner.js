@@ -184,6 +184,34 @@ class LibraryItemScanner {
    * @returns {Promise<LibraryItem>}
    */
   async scanNewLibraryItem(libraryItemData, librarySettings, libraryScan) {
+    // Guard against duplicate creation when a watcher event and a library scan
+    // race to add the same folder at the same time (see issue #5945).
+    const existingByPath = await Database.libraryItemModel.findOne({
+      attributes: ['id', 'relPath'],
+      where: {
+        libraryId: libraryItemData.libraryId,
+        path: libraryItemData.path
+      }
+    })
+    if (existingByPath) {
+      libraryScan.addLog(LogLevel.DEBUG, `Library item at path "${libraryItemData.relPath}" already exists with id "${existingByPath.id}" - skipping duplicate creation`)
+      return null
+    }
+
+    const existingByIno = libraryItemData.ino
+      ? await Database.libraryItemModel.findOne({
+          attributes: ['id', 'relPath'],
+          where: {
+            libraryId: libraryItemData.libraryId,
+            ino: libraryItemData.ino
+          }
+        })
+      : null
+    if (existingByIno) {
+      libraryScan.addLog(LogLevel.DEBUG, `Library item with inode "${libraryItemData.ino}" already exists with id "${existingByIno.id}" at path "${existingByIno.relPath}" - skipping duplicate creation`)
+      return null
+    }
+
     let newLibraryItem = null
     if (libraryItemData.mediaType === 'book') {
       newLibraryItem = await BookScanner.scanNewBookLibraryItem(libraryItemData, librarySettings, libraryScan)
