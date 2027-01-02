@@ -578,6 +578,9 @@ class LibraryController {
       }
     )
     Logger.info(`[LibraryController] Updated ${sessionsUpdated} playback sessions to remove library id`)
+    // Also clear the libraryId on any open in-memory sessions so that a subsequent
+    // saveSession call does not write a stale libraryId back and cause a FK constraint error
+    this.playbackSessionManager.clearLibraryIdForSessions(req.library.id)
 
     const libraryJson = req.library.toOldJSON()
     await req.library.destroy()

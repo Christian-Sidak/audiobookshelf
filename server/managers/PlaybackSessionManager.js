@@ -442,6 +442,21 @@ class PlaybackSessionManager {
   }
 
   /**
+   * Null out the libraryId for all open in-memory sessions that belong to a
+   * deleted library so that a subsequent saveSession call does not try to write
+   * a libraryId that no longer exists and trigger a foreign-key constraint error.
+   *
+   * @param {string} libraryId
+   */
+  clearLibraryIdForSessions(libraryId) {
+    for (const session of this.sessions) {
+      if (session.libraryId === libraryId) {
+        session.libraryId = null
+      }
+    }
+  }
+
+  /**
    *
    * @param {string} sessionId
    */
